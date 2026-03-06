@@ -15,6 +15,7 @@
     range: { from: null, to: null },
     pieChart: null,
     comparisonChart: null,
+    monthlyDailyChart: null,
     allItems: [],
     selectedCategory: '',
   };
@@ -227,6 +228,75 @@
     });
   };
 
+  const renderMonthlyDailyChart = (items) => {
+    const $container = $('#monthly-daily-chart-container');
+
+    if (state.monthlyDailyChart) {
+      state.monthlyDailyChart.destroy();
+      state.monthlyDailyChart = null;
+    }
+
+    if (state.view !== 'month') {
+      $container.hide();
+      return;
+    }
+
+    const from = state.range.from;
+    const year = from.getFullYear();
+    const month = from.getMonth();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const totalsByDay = Array(daysInMonth).fill(0);
+    items.forEach((item) => {
+      const date = new Date(item.fecha);
+      if (date.getFullYear() === year && date.getMonth() === month) {
+        const dayIndex = date.getDate() - 1;
+        totalsByDay[dayIndex] += Number(item.importe) || 0;
+      }
+    });
+
+    const labels = Array.from({ length: daysInMonth }, (_, i) => {
+      const day = i + 1;
+      return `${pad(day)}/${pad(month + 1)}`;
+    });
+
+    const ctx = document.getElementById('monthly-daily-chart');
+    if (!ctx) {
+      $container.hide();
+      return;
+    }
+
+    state.monthlyDailyChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Total diario',
+            data: totalsByDay,
+            backgroundColor: '#b8c6db',
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'bottom',
+          },
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+          },
+        },
+      },
+    });
+
+    $container.show();
+  };
+
   const renderTable = (items) => {
     const $tbody = $('#expenses-table tbody');
     $tbody.empty();
@@ -368,6 +438,7 @@
       renderTable(getFilteredItems());
       renderPieChart(items);
       renderComparisonChart(items, previousItems);
+      renderMonthlyDailyChart(items);
 
       const total = Number(sumData.total_importe || 0);
       $('#total-amount').text(formatCurrency(total));
@@ -394,6 +465,7 @@
     } catch (err) {
       console.error('Error al cargar datos del periodo:', err);
       $('#comparison-container').hide();
+      $('#monthly-daily-chart-container').hide();
     } finally {
       setLoading(false);
     }

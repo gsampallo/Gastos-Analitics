@@ -8,6 +8,7 @@ require __DIR__ . '/../config/bootstrap.php';
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gastos Analítica</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="/assets/styles.css">
 </head>
 <body>
@@ -54,7 +55,12 @@ require __DIR__ . '/../config/bootstrap.php';
 
     <div class="card mb-3">
         <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <span>Gastos del periodo</span>
+            <div class="d-flex align-items-center gap-2">
+                <button class="btn btn-sm btn-link p-0 text-success" id="export-period" title="Descargar gastos del periodo" aria-label="Descargar gastos del periodo">
+                    <i class="bi bi-file-earmark-excel"></i>
+                </button>
+                <span>Gastos del periodo</span>
+            </div>
             <div class="d-flex align-items-center gap-2">
                 <label for="category-filter" class="small text-muted mb-0">Categoría</label>
                 <select id="category-filter" class="form-select form-select-sm" style="min-width: 220px;">
@@ -79,8 +85,13 @@ require __DIR__ . '/../config/bootstrap.php';
         </div>
     </div>
 
-    <div class="d-grid">
-        <button class="btn btn-outline-primary" id="export-period">Descargar gastos del periodo</button>
+    <div class="card mt-4" id="monthly-daily-chart-container" style="display:none;">
+        <div class="card-header">Total gastado por día (mes)</div>
+        <div class="card-body">
+            <div class="monthly-daily-chart-wrapper">
+                <canvas id="monthly-daily-chart"></canvas>
+            </div>
+        </div>
     </div>
 </div>
 
