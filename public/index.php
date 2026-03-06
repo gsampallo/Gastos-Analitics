@@ -37,14 +37,31 @@ require __DIR__ . '/../config/bootstrap.php';
 
     <div class="card mb-4">
         <div class="card-body">
-            <div class="chart-wrapper">
-                <canvas id="category-chart"></canvas>
+            <div class="row g-4 chart-grid">
+                <div class="col-12 col-lg-6">
+                    <div class="chart-wrapper">
+                        <canvas id="category-chart"></canvas>
+                    </div>
+                </div>
+                <div class="col-12 col-lg-6">
+                    <div class="chart-wrapper chart-wrapper-bar">
+                        <canvas id="comparison-chart"></canvas>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 
     <div class="card mb-3">
-        <div class="card-header">Gastos del periodo</div>
+        <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <span>Gastos del periodo</span>
+            <div class="d-flex align-items-center gap-2">
+                <label for="category-filter" class="small text-muted mb-0">Categoría</label>
+                <select id="category-filter" class="form-select form-select-sm" style="min-width: 220px;">
+                    <option value="">Todas</option>
+                </select>
+            </div>
+        </div>
         <div class="table-responsive">
             <table class="table table-striped mb-0" id="expenses-table">
                 <thead>

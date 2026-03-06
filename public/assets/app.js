@@ -13,7 +13,10 @@
     view: 'day',
     pivot: new Date(),
     range: { from: null, to: null },
-    chart: null,
+    pieChart: null,
+    comparisonChart: null,
+    allItems: [],
+    selectedCategory: '',
   };
 
   const viewColors = {
@@ -118,32 +121,34 @@
     $('#period-label').text(label);
   };
 
-  const renderChart = (items) => {
-    // Destruir gráfico anterior si existe
-    if (state.chart) {
-      state.chart.destroy();
-      state.chart = null;
-    }
-
-    // Agrupar por categoría sumando importes desde los items de la tabla
+  const buildTotalsByCategory = (items) => {
     const totalsByCategory = {};
     items.forEach((item) => {
       const cat = item.categoria || 'Sin categoría';
       const amount = Number(item.importe) || 0;
       totalsByCategory[cat] = (totalsByCategory[cat] || 0) + amount;
     });
+    return totalsByCategory;
+  };
 
+  const renderPieChart = (items) => {
+    if (state.pieChart) {
+      state.pieChart.destroy();
+      state.pieChart = null;
+    }
+
+    const totalsByCategory = buildTotalsByCategory(items);
     const labels = Object.keys(totalsByCategory);
     const data = Object.values(totalsByCategory);
 
-    if (!labels.length || data.every(v => v === 0)) {
-      return; // No hay datos para mostrar
+    if (!labels.length || data.every((v) => v === 0)) {
+      return;
     }
 
     const ctx = document.getElementById('category-chart');
     if (!ctx) return;
 
-    state.chart = new Chart(ctx, {
+    state.pieChart = new Chart(ctx, {
       type: 'pie',
       data: {
         labels,
@@ -167,6 +172,61 @@
     });
   };
 
+  const renderComparisonChart = (currentItems, previousItems) => {
+    if (state.comparisonChart) {
+      state.comparisonChart.destroy();
+      state.comparisonChart = null;
+    }
+
+    const currentTotals = buildTotalsByCategory(currentItems);
+    const previousTotals = buildTotalsByCategory(previousItems);
+    const categorySet = new Set([...Object.keys(currentTotals), ...Object.keys(previousTotals)]);
+    const labels = [...categorySet].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+
+    if (!labels.length) {
+      return;
+    }
+
+    const currentData = labels.map((label) => currentTotals[label] || 0);
+    const previousData = labels.map((label) => previousTotals[label] || 0);
+
+    const ctx = document.getElementById('comparison-chart');
+    if (!ctx) return;
+
+    state.comparisonChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Periodo actual',
+            data: currentData,
+            backgroundColor: '#c9e4de',
+          },
+          {
+            label: 'Periodo anterior',
+            data: previousData,
+            backgroundColor: '#f7bfb4',
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'bottom',
+          },
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+          },
+        },
+      },
+    });
+  };
+
   const renderTable = (items) => {
     const $tbody = $('#expenses-table tbody');
     $tbody.empty();
@@ -176,22 +236,94 @@
       return;
     }
 
+    let totalFiltered = 0;
+
     items.forEach((item) => {
       const date = new Date(item.fecha);
+      const amount = Number(item.importe) || 0;
+      totalFiltered += amount;
       const row = `
         <tr>
           <td>${formatDateLabel(date)}</td>
           <td>${item.categoria}</td>
           <td>${item.detalle}</td>
-          <td class="text-end">${formatCurrency(item.importe)}</td>
+          <td class="text-end">${formatCurrency(amount)}</td>
         </tr>
       `;
       $tbody.append(row);
     });
+
+    const totalRow = `
+      <tr class="table-total-row">
+        <td colspan="3" class="text-end">Total</td>
+        <td class="text-end">${formatCurrency(totalFiltered)}</td>
+      </tr>
+    `;
+    $tbody.append(totalRow);
+  };
+
+  const populateCategoryFilter = (items) => {
+    const $filter = $('#category-filter');
+    const previousValue = state.selectedCategory;
+    const categories = [...new Set(items.map((item) => item.categoria).filter(Boolean))].sort((a, b) =>
+      a.localeCompare(b, 'es', { sensitivity: 'base' })
+    );
+
+    $filter.empty();
+    $filter.append('<option value="">Todas</option>');
+    categories.forEach((category) => {
+      $filter.append(`<option value="${category}">${category}</option>`);
+    });
+
+    if (previousValue && categories.includes(previousValue)) {
+      $filter.val(previousValue);
+    } else {
+      state.selectedCategory = '';
+      $filter.val('');
+    }
+  };
+
+  const getFilteredItems = () => {
+    if (!state.selectedCategory) {
+      return state.allItems;
+    }
+
+    return state.allItems.filter((item) => item.categoria === state.selectedCategory);
   };
 
   const setLoading = (loading) => {
-    $('#prev-period, #next-period, .view-btn, #export-period').prop('disabled', loading);
+    $('#prev-period, #next-period, .view-btn, #export-period, #category-filter').prop('disabled', loading);
+  };
+
+  const fetchAllComprobantes = async (from, to) => {
+    const pageSize = 200;
+    let page = 1;
+    let total = 0;
+    let allItems = [];
+
+    do {
+      const params = new URLSearchParams({
+        fecha_desde: formatDateTimeISO(from),
+        fecha_hasta: formatDateTimeISO(to),
+        sort: 'fecha',
+        order: 'desc',
+        size: String(pageSize),
+        page: String(page),
+      });
+
+      const res = await fetch(proxyUrl('/api/v1/comprobantes', params));
+      if (!res.ok) {
+        throw new Error('No se pudo obtener el listado de comprobantes.');
+      }
+
+      const data = await res.json();
+      const items = Array.isArray(data.items) ? data.items : [];
+      total = Number(data.total || 0);
+      allItems = allItems.concat(items);
+      page += 1;
+    } while (allItems.length < total);
+
+    return allItems;
   };
 
   const fetchData = async () => {
@@ -200,44 +332,42 @@
     updateButtons();
 
     const { from, to } = state.range;
-    const params = new URLSearchParams({
-      fecha_desde: formatDateTimeISO(from),
-      fecha_hasta: formatDateTimeISO(to),
-      sort: 'fecha',
-      order: 'desc',
-      size: '200',
-      page: '1',
-    });
+    const prevRange = computePreviousRange();
 
     setLoading(true);
     try {
-      const listPromise = fetch(proxyUrl('/api/v1/comprobantes', params));
+      const listPromise = fetchAllComprobantes(from, to);
+      const prevListPromise = fetchAllComprobantes(prevRange.from, prevRange.to);
       const sumParams = new URLSearchParams({
         fecha_desde: formatDateTimeISO(from),
         fecha_hasta: formatDateTimeISO(to),
       });
       const sumPromise = fetch(proxyUrl('/api/v1/comprobantes/sum', sumParams));
 
-      // Periodo anterior para comparación
-      const prevRange = computePreviousRange();
       const prevSumParams = new URLSearchParams({
         fecha_desde: formatDateTimeISO(prevRange.from),
         fecha_hasta: formatDateTimeISO(prevRange.to),
       });
       const prevSumPromise = fetch(proxyUrl('/api/v1/comprobantes/sum', prevSumParams));
 
-      const [listRes, sumRes, prevSumRes] = await Promise.all([listPromise, sumPromise, prevSumPromise]);
+      const [items, previousItems, sumRes, prevSumRes] = await Promise.all([
+        listPromise,
+        prevListPromise,
+        sumPromise,
+        prevSumPromise,
+      ]);
 
-      if (!listRes.ok || !sumRes.ok) {
+      if (!sumRes.ok) {
         throw new Error('No se pudo obtener la información del microservicio.');
       }
 
-      const listData = await listRes.json();
       const sumData = await sumRes.json();
 
-      const items = Array.isArray(listData.items) ? listData.items : [];
-      renderTable(items);
-      renderChart(items);
+      state.allItems = items;
+      populateCategoryFilter(items);
+      renderTable(getFilteredItems());
+      renderPieChart(items);
+      renderComparisonChart(items, previousItems);
 
       const total = Number(sumData.total_importe || 0);
       $('#total-amount').text(formatCurrency(total));
@@ -327,6 +457,10 @@
     $('#prev-period').on('click', () => movePeriod('prev'));
     $('#next-period').on('click', () => movePeriod('next'));
     $('#export-period').on('click', exportPeriod);
+    $('#category-filter').on('change', function () {
+      state.selectedCategory = $(this).val() || '';
+      renderTable(getFilteredItems());
+    });
   };
 
   $(document).ready(() => {
