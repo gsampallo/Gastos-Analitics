@@ -1,0 +1,35 @@
+.view-toggle .view-btn {
+  color: #1f1f1f;
+  border-width: 2px;
+  font-weight: 600;
+}
+
+#period-controls button {
+  min-width: 3rem;
+}
+
+#total-amount {
+  color: #000000;
+}
+
+body {
+  background: linear-gradient(180deg, #f9fafb 0%, #f4f6f8 100%);
+}
+
+.card {
+  border-radius: 10px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.04);
+}
+
+.chart-wrapper {
+  width: 100%;
+  max-width: 360px;
+  height: 360px;
+  margin: 0 auto;
+}
+
+#category-chart {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
